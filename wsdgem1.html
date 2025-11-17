@@ -1,0 +1,648 @@
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EMS Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        /* Custom styling for a modern, rounded aesthetic */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6; /* Light gray background */
+        }
+        .sidebar {
+            /* Custom dark blue for the sidebar */
+            background-color: #1e3a8a; 
+            box-shadow: 4px 0 6px -1px rgba(0, 0, 0, 0.1);
+        }
+        .nav-item-active {
+            background-color: #3b82f6; /* Bright blue for active link */
+            box-shadow: inset 3px 0 0 0 #fcd34d; /* Yellow border indicator */
+        }
+        .card {
+            background-color: white;
+            border-radius: 0.75rem; /* Rounded corners */
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+        .main-content {
+            /* Min-height for mobile responsiveness */
+            min-height: calc(100vh - 64px); 
+        }
+        .table-header {
+            background-color: #e5e7eb;
+        }
+        /* Custom Modal Transition */
+        .modal-fade-in {
+            animation: fadeIn 0.3s ease-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="flex flex-col lg:flex-row">
+    <div class="sidebar text-white w-full lg:w-64 flex flex-col p-4">
+        <h1 class="text-2xl font-bold mb-8 text-yellow-300">EMS Portal</h1>
+        <nav class="flex flex-col space-y-2" id="nav-menu">
+        </nav>
+    </div>
+    <div class="flex-1 p-4 lg:p-8 main-content">
+        <header class="bg-white p-4 rounded-lg shadow-md mb-8">
+            <h2 class="text-xl font-semibold text-gray-700">Welcome, Jiffon</h2>
+        </header>
+        <div id="module-content" class="min-h-[60vh]">
+        </div>
+    </div>
+    <div id="add-employee-modal" class="fixed inset-0 bg-gray-600 bg-opacity-50 hidden items-center justify-center p-4 z-50">
+        <div class="bg-white p-6 rounded-xl shadow-2xl w-full max-w-lg modal-fade-in">
+            <h3 class="text-2xl font-bold mb-4">Add New Employee</h3>
+            <form id="add-employee-form" class="space-y-4">
+                <div>
+                    <label for="new-name" class="block text-sm font-medium text-gray-700">Name</label>
+                    <input type="text" id="new-name" required class="mt-1 p-2 w-full border border-gray-300 rounded-lg">
+                </div>
+                <div>
+                    <label for="new-role" class="block text-sm font-medium text-gray-700">Role</label>
+                    <input type="text" id="new-role" required class="mt-1 p-2 w-full border border-gray-300 rounded-lg">
+                </div>
+                <div>
+                    <label for="new-id" class="block text-sm font-medium text-gray-700">Employee ID</label>
+                    <input type="text" id="new-id" required class="mt-1 p-2 w-full border border-gray-300 rounded-lg">
+                </div>
+                <div class="flex justify-end space-x-3">
+                    <button type="button" onclick="closeModal()" class="px-4 py-2 text-gray-600 bg-gray-200 rounded-lg hover:bg-gray-300 transition">Cancel</button>
+                    <button type="submit" class="px-4 py-2 text-white bg-green-600 rounded-lg hover:bg-green-700 transition">Save Employee</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    <div id="message-modal" class="fixed inset-0 bg-gray-600 bg-opacity-50 hidden items-center justify-center p-4 z-50">
+        <div class="bg-white p-6 rounded-xl shadow-2xl w-full max-w-sm modal-fade-in">
+            <h3 id="message-title" class="text-xl font-bold mb-3 text-blue-600">Action Successful</h3>
+            <p id="message-body" class="text-gray-700 mb-4">Action completed successfully.</p>
+            <div class="flex justify-end">
+                <button type="button" onclick="closeMessageModal()" class="px-4 py-2 text-white bg-blue-600 rounded-lg hover:bg-blue-700 transition">Close</button>
+            </div>
+        </div>
+    </div>
+    <script>
+        let employees = [
+            { id: 'EMP001', name: 'Julia Thomas Thachil', role: 'Admin', department: 'Executive', status: 'Active', shift: 'Day', salary: 60000 },
+            { id: 'EMP002', name: 'Joel Sabu', role: 'HR Manager', department: 'Human Resources', status: 'Active', shift: 'Day', salary: 55000 },
+            { id: 'EMP003', name: 'Milan Praseen', role: 'Software Engineer', department: 'Technology', status: 'Active', shift: 'Night', salary: 70000 },
+            { id: 'EMP004', name: 'Abhiram P.N', role: 'Financial Analyst', department: 'Finance', status: 'On Leave', shift: 'Day', salary: 50000 }
+        ];
+        const modules = [
+            { name: "User Management", id: "user-management" },
+            { name: "Employee Profile Records", id: "employee-profile" },
+            { name: "Attendance/Leave Management", id: "attendance-leave" },
+            { name: "Salary", id: "salary" },
+            { name: "Performance Evaluation", id: "performance-evaluation" },
+            { name: "Project/Task Allocation & Records", id: "project-task" },
+            { name: "Reports/Analytics", id: "reports-analytics" },
+            { name: "Shift Management", id: "shift-management" }
+        ];
+        const navMenu = document.getElementById('nav-menu');
+        const moduleContent = document.getElementById('module-content');
+        const addEmployeeModal = document.getElementById('add-employee-modal');
+        const addEmployeeForm = document.getElementById('add-employee-form');
+        const messageModal = document.getElementById('message-modal');
+        function showMessageModal(title, body, colorClass = 'text-blue-600') {
+            document.getElementById('message-title').textContent = title;
+            document.getElementById('message-title').className = `text-xl font-bold mb-3 ${colorClass}`;
+            document.getElementById('message-body').textContent = body;
+            messageModal.classList.remove('hidden');
+            messageModal.classList.add('flex');
+        }
+        function closeMessageModal() {
+            messageModal.classList.add('hidden');
+            messageModal.classList.remove('flex');
+        }
+        function showModal() {
+            addEmployeeModal.classList.remove('hidden');
+            addEmployeeModal.classList.add('flex');
+        }
+        function closeModal() {
+            addEmployeeModal.classList.add('hidden');
+            addEmployeeModal.classList.remove('flex');
+            addEmployeeForm.reset();
+        }
+        const formatCurrency = (amount) => {
+            return new Intl.NumberFormat('en-US', {
+                style: 'currency',
+                currency: 'USD',
+                maximumFractionDigits: 0
+            }).format(amount);
+        };
+        function addNewEmployee(event) {
+            event.preventDefault();
+            const name = document.getElementById('new-name').value.trim();
+            const role = document.getElementById('new-role').value.trim();
+            const id = document.getElementById('new-id').value.trim().toUpperCase();
+            if (!name || !role || !id) {
+                showMessageModal("Validation Error", "All fields must be filled.", 'text-red-600');
+                return;
+            }
+            if (employees.some(emp => emp.id === id)) {
+                showMessageModal("Error", `Employee ID ${id} already exists.`, 'text-red-600');
+                return;
+            }
+            const newEmployee = {
+                id: id,
+                name: name,
+                role: role,
+                department: ['Executive', 'Technology', 'Human Resources', 'Finance'][Math.floor(Math.random() * 4)],
+                status: 'Active',
+                shift: 'Day',
+                salary: Math.floor(Math.random() * 50000) + 40000 // Random salary
+            };
+            employees.push(newEmployee);
+            closeModal();
+            showMessageModal("Success!", `New employee ${name} (${id}) added successfully.`, 'text-green-600');
+            renderModuleContent('user-management', 'User Management'); 
+        }
+        function searchEmployee(event) {
+            event.preventDefault();
+            const query = document.getElementById('search-query').value.trim().toLowerCase();
+            const resultsContainer = document.getElementById('search-results');
+            
+            const filteredEmployees = employees.filter(emp => 
+                emp.name.toLowerCase().includes(query) || 
+                emp.id.toLowerCase().includes(query)
+            );
+            let resultsHTML = '';
+            if (filteredEmployees.length > 0) {
+                resultsHTML = `
+                    <div class="mt-6 overflow-x-auto">
+                        <table class="min-w-full divide-y divide-gray-200 rounded-lg overflow-hidden">
+                            <thead class="table-header">
+                                <tr>
+                                    <th class="px-4 py-2 text-left text-xs font-medium text-gray-700 uppercase tracking-wider">ID</th>
+                                    <th class="px-4 py-2 text-left text-xs font-medium text-gray-700 uppercase tracking-wider">Name</th>
+                                    <th class="px-4 py-2 text-left text-xs font-medium text-gray-700 uppercase tracking-wider">Role</th>
+                                    <th class="px-4 py-2 text-left text-xs font-medium text-gray-700 uppercase tracking-wider">Department</th>
+                                    <th class="px-4 py-2 text-left text-xs font-medium text-gray-700 uppercase tracking-wider">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody class="bg-white divide-y divide-gray-200">
+                                ${filteredEmployees.map(emp => `
+                                    <tr class="hover:bg-gray-50">
+                                        <td class="px-4 py-2 whitespace-nowrap text-sm font-medium text-gray-900">${emp.id}</td>
+                                        <td class="px-4 py-2 whitespace-nowrap text-sm text-gray-500">${emp.name}</td>
+                                        <td class="px-4 py-2 whitespace-nowrap text-sm text-gray-500">${emp.role}</td>
+                                        <td class="px-4 py-2 whitespace-nowrap text-sm text-gray-500">${emp.department}</td>
+                                        <td class="px-4 py-2 whitespace-nowrap">
+                                            <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${emp.status === 'Active' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}">
+                                                ${emp.status}
+                                            </span>
+                                        </td>
+                                    </tr>
+                                `).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                `;
+            } else {
+                resultsHTML = `<div class="mt-6 p-4 bg-red-100 text-red-800 rounded-lg border border-red-200">No employees found matching the query "${query}".</div>`;
+            }
+            resultsContainer.innerHTML = resultsHTML;
+        }
+        function handleLeaveAction(action, employeeId) {
+            const employee = employees.find(emp => emp.id === employeeId);
+            if (employee) {
+                if (action === 'Approve') {
+                    employee.status = 'Active';
+                    showMessageModal("Leave Approved", `${employee.name}'s leave request was approved. Status set to Active.`, 'text-green-600');
+                } else if (action === 'Reject') {
+                    employee.status = 'Active';
+                    showMessageModal("Leave Rejected", `${employee.name}'s leave request was rejected. Status remains Active.`, 'text-red-600');
+                } else if (action === 'Request') {
+                    if (employee.status !== 'On Leave') {
+                         employee.status = 'On Leave';
+                         showMessageModal("Leave Requested", `${employee.name}'s status is now 'On Leave' (simulated request).`, 'text-blue-600');
+                    } else {
+                         showMessageModal("Info", `${employee.name} is already On Leave.`, 'text-yellow-600');
+                    }
+                }
+                // Re-render the attendance module to reflect status change
+                renderModuleContent('attendance-leave', 'Attendance/Leave Management');
+            }
+        }
+        function handleProjectAssignment() {
+            const employeeId = document.getElementById('project-employee-select').value;
+            const project = document.getElementById('project-name-input').value.trim();
+            if (!employeeId || !project) {
+                showMessageModal("Validation Error", "Please select an employee and enter a project name.", 'text-red-600');
+                return;
+            }
+            const employee = employees.find(emp => emp.id === employeeId);
+            showMessageModal("Project Assigned", `${project} successfully assigned to ${employee.name} (${employee.role}).`, 'text-green-600');
+            document.getElementById('project-name-input').value = '';
+        }
+        function handleShiftChange() {
+            const employeeId = document.getElementById('shift-employee-select').value;
+            const newShift = document.getElementById('new-shift-select').value;
+            
+            if (!employeeId || !newShift) {
+                showMessageModal("Validation Error", "Please select both an employee and a new shift.", 'text-red-600');
+                return;
+            }    
+           const employee = employees.find(emp => emp.id === employeeId);
+            if (employee) {
+                employee.shift = newShift;
+                showMessageModal("Shift Updated", `${employee.name}'s shift updated to ${newShift} shift.`, 'text-green-600');
+                renderModuleContent('shift-management', 'Shift Management');
+            }
+        }
+        function drawPerformanceChart() {
+            const canvas = document.getElementById('performance-chart');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            canvas.width = canvas.offsetWidth;
+            canvas.height = canvas.offsetHeight;
+            ctx.clearRect(0, 0, canvas.width, canvas.height); // Clear canvas
+            const total = employees.length;
+            const onTrackCount = employees.filter((_, index) => index % 3 !== 0).length; // Mock: 2/3 are on track
+            const offTrackCount = total - onTrackCount;           
+            const onTrackPercent = (onTrackCount / total);
+            const offTrackPercent = (offTrackCount / total);
+            const center = canvas.width / 2;
+            const radius = Math.min(canvas.width, canvas.height) / 3;
+            let startAngle = 0;
+            // Draw On Track (Green)
+            let endAngle = startAngle + (onTrackPercent * 2 * Math.PI);
+            ctx.beginPath();
+            ctx.moveTo(center, center);
+            ctx.arc(center, center, radius, startAngle, endAngle);
+            ctx.fillStyle = '#10b981'; // Green-500
+            ctx.fill();
+            startAngle = endAngle;
+            // Draw Off Track (Red)
+            endAngle = startAngle + (offTrackPercent * 2 * Math.PI);
+            ctx.beginPath();
+            ctx.moveTo(center, center);
+            ctx.arc(center, center, radius, startAngle, endAngle);
+            ctx.fillStyle = '#ef4444'; // Red-500
+            ctx.fill();
+            // Draw Title
+            ctx.font = '16px Inter';
+            ctx.fillStyle = '#1e3a8a';
+            ctx.textAlign = 'center';
+            ctx.fillText('Performance Distribution', center, 20);
+            // Draw Legend
+            const legendX = center - 50;
+            const legendY = center + radius + 30;
+            ctx.fillStyle = '#10b981';
+            ctx.fillRect(legendX, legendY, 10, 10);
+            ctx.fillStyle = '#4b5563';
+            ctx.textAlign = 'left';
+            ctx.fillText(`On Track: ${Math.round(onTrackPercent * 100)}%`, legendX + 15, legendY + 9);
+            ctx.fillStyle = '#ef4444';
+            ctx.fillRect(legendX, legendY + 20, 10, 10);
+            ctx.fillStyle = '#4b5563';
+            ctx.fillText(`Off Track: ${Math.round(offTrackPercent * 100)}%`, legendX + 15, legendY + 29);
+        }
+        function renderUserManagementContent() {
+            // Table for displaying all employees
+            let employeeListHTML = employees.length > 0 ? `
+                <div class="mt-6 overflow-x-auto">
+                    <table class="min-w-full divide-y divide-gray-200 rounded-lg overflow-hidden">
+                        <thead class="table-header">
+                            <tr>
+                                <th class="px-4 py-2 text-left text-xs font-medium text-gray-700 uppercase tracking-wider">ID</th>
+                                <th class="px-4 py-2 text-left text-xs font-medium text-gray-700 uppercase tracking-wider">Name</th>
+                                <th class="px-4 py-2 text-left text-xs font-medium text-gray-700 uppercase tracking-wider">Role</th>
+                            </tr>
+                        </thead>
+                        <tbody class="bg-white divide-y divide-gray-200">
+                            ${employees.map(emp => `
+                                <tr class="hover:bg-gray-50">
+                                    <td class="px-4 py-2 whitespace-nowrap text-sm font-medium text-gray-900">${emp.id}</td>
+                                    <td class="px-4 py-2 whitespace-nowrap text-sm text-gray-500">${emp.name}</td>
+                                    <td class="px-4 py-2 whitespace-nowrap text-sm text-gray-500">${emp.role}</td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                    <p class="text-sm mt-4 text-gray-500">Total Records: ${employees.length}</p>
+                </div>
+            ` : `<div class="mt-6 p-4 bg-yellow-100 text-yellow-800 rounded-lg border border-yellow-200">No employee records found.</div>`;
+            return `
+                <h4 class="text-2xl font-semibold mb-4 border-b pb-2">Admin & User Roles</h4>
+                <p class="mb-4">Manage access levels, create new user accounts, and assign roles (e.g., Admin, Manager, Employee, HR).</p>
+                <button onclick="showModal()" class="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition">Add New User</button>
+                
+                <h5 class="text-xl font-semibold mt-8 mb-3">All Active Users</h5>
+                ${employeeListHTML}
+            `;
+        }
+        function renderEmployeeProfileContent() {
+            return `
+                <h4 class="text-2xl font-semibold mb-4 border-b pb-2">Employee Records</h4>
+                <p class="mb-4">View, edit, and search for detailed employee information including contact details, emergency contacts, and job history.</p>
+                <form id="search-form" class="space-y-4">
+                    <input type="text" id="search-query" placeholder="Search by Employee ID or Name (e.g., EMP001 or John)" class="p-3 border border-gray-300 rounded-lg w-full">
+                    <button type="submit" class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition">Search Profile</button>
+                </form>
+                <div id="search-results" class="mt-6">
+                    <div class="p-4 bg-yellow-50 text-yellow-800 rounded-lg border border-yellow-200">
+                        <p class="font-semibold">Enter a query and click 'Search Profile' to fetch details.</p>
+                    </div>
+                </div>
+            `;
+        }
+        function renderAttendanceLeaveContent() {
+            const onLeaveCount = employees.filter(emp => emp.status === 'On Leave').length;
+            const activeEmployees = employees.filter(emp => emp.status === 'Active');
+            return `
+                <h4 class="text-2xl font-semibold mb-4 border-b pb-2">Time and Leave Tracker</h4>
+                <p class="mb-4">Approve/reject leave requests, track daily attendance, and view employee time sheets.</p>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
+                    <div class="card p-4 text-center bg-red-100 text-red-800">
+                        <p class="text-3xl font-bold">${onLeaveCount}</p>
+                        <p class="text-sm">Employees On Leave</p>
+                    </div>
+                    <div class="card p-4 text-center bg-green-100 text-green-800">
+                        <p class="text-3xl font-bold">${employees.length - onLeaveCount}</p>
+                        <p class="text-sm">Present Today</p>
+                    </div>
+                    <div class="card p-4 text-center bg-indigo-100 text-indigo-800">
+                        <p class="text-3xl font-bold">${employees.length}</p>
+                        <p class="text-sm">Total Workforce</p>
+                    </div>
+                </div>
+                <h5 class="text-xl font-semibold mb-3">Leave Approval Queue (${onLeaveCount} pending)</h5>
+                ${onLeaveCount > 0 ? `
+                    <div class="overflow-x-auto">
+                        <table class="min-w-full divide-y divide-gray-200 rounded-lg overflow-hidden">
+                            <thead class="table-header">
+                                <tr>
+                                    <th class="px-4 py-2 text-left text-xs font-medium text-gray-700 uppercase tracking-wider">ID / Name</th>
+                                    <th class="px-4 py-2 text-left text-xs font-medium text-gray-700 uppercase tracking-wider">Status</th>
+                                    <th class="px-4 py-2 text-left text-xs font-medium text-gray-700 uppercase tracking-wider">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody class="bg-white divide-y divide-gray-200">
+                                ${employees.filter(emp => emp.status === 'On Leave').map(emp => `
+                                    <tr class="hover:bg-gray-50">
+                                        <td class="px-4 py-2 whitespace-nowrap text-sm font-medium text-gray-900">${emp.id} - ${emp.name}</td>
+                                        <td class="px-4 py-2 whitespace-nowrap text-sm text-red-500">${emp.status}</td>
+                                        <td class="px-4 py-2 whitespace-nowrap text-sm space-x-2">
+                                            <button onclick="handleLeaveAction('Approve', '${emp.id}')" class="text-green-600 hover:text-green-800 font-semibold">Approve</button>
+                                            <button onclick="handleLeaveAction('Reject', '${emp.id}')" class="text-red-600 hover:text-red-800 font-semibold">Reject</button>
+                                        </td>
+                                    </tr>
+                                `).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                ` : `<div class="p-4 bg-green-50 text-green-800 rounded-lg">No pending leave requests.</div>`}               
+                <h5 class="text-xl font-semibold mt-8 mb-3">Request Leave (Self-Service Simulation)</h5>
+                <div class="flex space-x-4">
+                    <select id="leave-request-select" class="p-3 border border-gray-300 rounded-lg">
+                        ${activeEmployees.map(emp => `<option value="${emp.id}">${emp.name} (${emp.id})</option>`).join('')}
+                    </select>
+                    <button onclick="handleLeaveAction('Request', document.getElementById('leave-request-select').value)" class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition">Request Leave</button>
+                </div>
+            `;
+        }
+        function renderSalaryContent() {
+            const totalMonthlyPayroll = employees.reduce((sum, emp) => sum + emp.salary, 0);
+            return `
+                <h4 class="text-2xl font-semibold mb-4 border-b pb-2">Payroll & Compensation</h4>
+                <p class="mb-4">Manage salary structures, generate monthly payslips, and handle compensation adjustments and bonuses.</p>               
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+                    <div class="card p-6 bg-purple-100 text-purple-800">
+                        <p class="text-sm uppercase font-semibold">Total Monthly Payroll (Gross)</p>
+                        <p class="text-4xl font-extrabold mt-2">${formatCurrency(totalMonthlyPayroll)}</p>
+                    </div>
+                    <div class="card p-6 bg-gray-100 text-gray-800">
+                        <p class="text-sm uppercase font-semibold">Average Employee Salary</p>
+                        <p class="text-4xl font-extrabold mt-2">${formatCurrency(totalMonthlyPayroll / employees.length)}</p>
+                    </div>
+                </div>
+                <h5 class="text-xl font-semibold mb-3">Payslip Generation</h5>
+                <button onclick="showMessageModal('Payslip Generated', 'Payslips for all ${employees.length} employees successfully generated for this month.', 'text-green-600')" class="bg-purple-600 text-white px-4 py-2 rounded-lg hover:bg-purple-700 transition">Generate Payslips</button>               
+                <h5 class="text-xl font-semibold mt-8 mb-3">Salary Records</h5>
+                <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-gray-200 rounded-lg overflow-hidden">
+                        <thead class="table-header">
+                            <tr>
+                                <th class="px-4 py-2 text-left text-xs font-medium text-gray-700 uppercase tracking-wider">ID</th>
+                                <th class="px-4 py-2 text-left text-xs font-medium text-gray-700 uppercase tracking-wider">Name</th>
+                                <th class="px-4 py-2 text-left text-xs font-medium text-gray-700 uppercase tracking-wider">Salary (Annualized)</th>
+                            </tr>
+                        </thead>
+                        <tbody class="bg-white divide-y divide-gray-200">
+                            ${employees.map(emp => `
+                                <tr class="hover:bg-gray-50">
+                                    <td class="px-4 py-2 whitespace-nowrap text-sm font-medium text-gray-900">${emp.id}</td>
+                                    <td class="px-4 py-2 whitespace-nowrap text-sm text-gray-500">${emp.name}</td>
+                                    <td class="px-4 py-2 whitespace-nowrap text-sm font-bold text-gray-700">${formatCurrency(emp.salary * 12)}</td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                </div>
+            `;
+        }
+        function renderPerformanceEvaluationContent() {
+            const total = employees.length;
+            const onTrackCount = employees.filter((_, index) => index % 3 !== 0).length;
+            const offTrackCount = total - onTrackCount;
+            const onTrackPercent = Math.round((onTrackCount / total) * 100);
+            // The chart is drawn after the content is rendered in the main render function
+            return `
+                <h4 class="text-2xl font-semibold mb-4 border-b pb-2">360° Review System</h4>
+                <p class="mb-4">Conduct annual reviews, set key performance indicators (KPIs), and track employee goals and progress.</p>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+                    <div class="card p-6 bg-blue-100 text-blue-800">
+                        <p class="text-sm uppercase font-semibold">Q4 Goal Status</p>
+                        <p class="text-4xl font-extrabold mt-2">${onTrackPercent}%</p>
+                        <p class="text-sm">Employees On Track</p>
+                    </div>
+                    <div class="card p-6 bg-gray-100 text-gray-800">
+                        <p class="text-sm uppercase font-semibold">Employees Requiring Follow-up</p>
+                        <p class="text-4xl font-extrabold mt-2">${offTrackCount}</p>
+                        <p class="text-sm">(${100 - onTrackPercent}% Off Track)</p>
+                    </div>
+                </div>
+                <h5 class="text-xl font-semibold mb-3">Performance Distribution (Canvas Simulation)</h5>
+                <div class="flex justify-center card p-6">
+                    <canvas id="performance-chart" width="400" height="300" class="w-full h-72"></canvas>
+                </div>
+                <p class="mt-4 text-sm text-gray-500">This visualization is rendered dynamically using the HTML Canvas API, demonstrating in-page graphics capabilities.</p>
+            `;
+        }
+        function renderProjectTaskContent() {
+            return `
+                <h4 class="text-2xl font-semibold mb-4 border-b pb-2">Workload Management</h4>
+                <p class="mb-4">Allocate projects, assign specific tasks, set deadlines, and monitor the progress of various teams and individuals.</p>                
+                <h5 class="text-xl font-semibold mb-3">Assign New Project/Task</h5>
+                <div class="card p-6 space-y-4">
+                    <input type="text" id="project-name-input" placeholder="Enter Project Name (e.g., Q4 Website Redesign)" class="p-3 border border-gray-300 rounded-lg w-full">
+                    <select id="project-employee-select" class="p-3 border border-gray-300 rounded-lg w-full">
+                        <option value="">-- Select Employee for Assignment --</option>
+                        ${employees.map(emp => `<option value="${emp.id}">${emp.name} - ${emp.role}</option>`).join('')}
+                    </select>
+                    <button onclick="handleProjectAssignment()" class="bg-teal-600 text-white px-4 py-2 rounded-lg hover:bg-teal-700 transition w-full">Assign Project</button>
+                </div>
+                <h5 class="text-xl font-semibold mt-8 mb-3">Active Project Summary</h5>
+                <div class="mt-6 p-4 bg-indigo-50 text-indigo-800 rounded-lg border border-indigo-200">
+                    <ul class="space-y-2">
+                        <li><strong>Project Gamma:</strong> Data Migration (Assigned to EMP002). Status: 45%</li>
+                        <li><strong>Project Alpha:</strong> Q4 Marketing Campaign (Assigned to EMP001). Status: 90%</li>
+                        <li><strong>Project Beta:</strong> Server Upgrade (Assigned to EMP003). Status: Delayed (25%)</li>
+                    </ul>
+                </div>
+            `;
+        }
+        function renderReportsAnalyticsContent() {
+            const departments = employees.reduce((acc, emp) => {
+                acc[emp.department] = (acc[emp.department] || 0) + 1;
+                return acc;
+            }, {});
+            const departmentList = Object.entries(departments).map(([name, count]) => 
+                `<li class="flex justify-between py-2 border-b last:border-b-0">
+                    <span class="font-semibold">${name}</span>
+                    <span class="text-blue-600 font-bold">${count}</span>
+                </li>`).join('');
+            return `
+                <h4 class="text-2xl font-semibold mb-4 border-b pb-2">Data Intelligence Center</h4>
+                <p class="mb-4">Generate comprehensive reports on salary trends, attrition rates, employee productivity, and departmental workload.</p>                
+                <h5 class="text-xl font-semibold mb-3">Key Reports</h5>
+                <div class="space-y-4">
+                    <button onclick="showMessageModal('Report Generated', 'Headcount Report generated: Total employees are ${employees.length}.', 'text-blue-600')" class="w-full text-left bg-gray-100 text-gray-800 p-3 rounded-lg hover:bg-gray-200 transition">Generate Headcount Report (${employees.length} employees)</button>
+                    <button onclick="showMessageModal('Report Generated', 'Attrition Analysis shows 5% voluntary turnover in the last quarter.', 'text-blue-600')" class="w-full text-left bg-gray-100 text-gray-800 p-3 rounded-lg hover:bg-gray-200 transition">Generate Attrition Analysis</button>
+                </div>                
+                <h5 class="text-xl font-semibold mt-8 mb-3">Departmental Headcount</h5>
+                <div class="card p-6">
+                    <ul class="divide-y divide-gray-100">
+                        ${departmentList}
+                    </ul>
+                    <p class="text-sm mt-4 text-gray-500">Total departments tracked: ${Object.keys(departments).length}</p>
+                </div>
+            `;
+        }
+        function renderShiftManagementContent() {
+            const shiftCounts = employees.reduce((acc, emp) => {
+                acc[emp.shift] = (acc[emp.shift] || 0) + 1;
+                return acc;
+            }, {});
+            return `
+                <h4 class="text-2xl font-semibold mb-4 border-b pb-2">Scheduling & Operations</h4>
+                <p class="mb-4">Create, view, and modify complex shift schedules (day, night, rotating) for different teams and ensure adequate coverage.</p>
+                <div class="grid grid-cols-2 gap-4 mb-8">
+                    <div class="card p-4 text-center bg-yellow-100 text-yellow-800">
+                        <p class="text-3xl font-bold">${shiftCounts['Day'] || 0}</p>
+                        <p class="text-sm">Day Shift Employees</p>
+                    </div>
+                    <div class="card p-4 text-center bg-gray-200 text-gray-800">
+                        <p class="text-3xl font-bold">${shiftCounts['Night'] || 0}</p>
+                        <p class="text-sm">Night Shift Employees</p>
+                    </div>
+                </div>
+                <h5 class="text-xl font-semibold mb-3">Change Employee Shift</h5>
+                <div class="card p-6 space-y-4">
+                    <select id="shift-employee-select" class="p-3 border border-gray-300 rounded-lg w-full">
+                        <option value="">-- Select Employee --</option>
+                        ${employees.map(emp => `<option value="${emp.id}">${emp.name} (${emp.shift} shift)</option>`).join('')}
+                    </select>
+                    <select id="new-shift-select" class="p-3 border border-gray-300 rounded-lg w-full">
+                        <option value="Day">Day Shift</option>
+                        <option value="Night">Night Shift</option>
+                        <option value="Rotating">Rotating Shift</option>
+                    </select>
+                    <button onclick="handleShiftChange()" class="bg-pink-600 text-white px-4 py-2 rounded-lg hover:bg-pink-700 transition w-full">Update Shift</button>
+                </div>
+            `;
+        }
+        // --- MAIN RENDER FUNCTION ---
+        function renderModuleContent(moduleId, moduleName) {
+            // Update active state in navigation
+            document.querySelectorAll('.nav-link').forEach(link => {
+                link.classList.remove('nav-item-active', 'font-bold');
+                link.classList.add('hover:bg-indigo-700');
+            });
+            const activeLink = document.getElementById(moduleId);
+            if(activeLink) {
+                activeLink.classList.add('nav-item-active', 'font-bold');
+                activeLink.classList.remove('hover:bg-indigo-700');
+            }
+            let innerContent = '';
+            switch (moduleId) {
+                case "user-management":
+                    innerContent = renderUserManagementContent();
+                    break;
+                case "employee-profile":
+                    innerContent = renderEmployeeProfileContent();
+                    break;
+                case "attendance-leave":
+                    innerContent = renderAttendanceLeaveContent();
+                    break;
+                case "salary":
+                    innerContent = renderSalaryContent();
+                    break;
+                case "performance-evaluation":
+                    innerContent = renderPerformanceEvaluationContent();
+                    break;
+                case "project-task":
+                    innerContent = renderProjectTaskContent();
+                    break;
+                case "reports-analytics":
+                    innerContent = renderReportsAnalyticsContent();
+                    break;
+                case "shift-management":
+                    innerContent = renderShiftManagementContent();
+                    break;
+                default:
+                    innerContent = '<p class="text-red-500">Module content not found.</p>';
+            }
+            let contentHTML = `
+                <div class="card p-6 md:p-10">
+                    <h3 class="text-3xl font-bold text-blue-700 mb-6">${moduleName}</h3>
+                    <p class="text-gray-600 mb-8">This is the dashboard for managing the "${moduleName}" domain. All data handling is simulated using JavaScript in-memory storage, demonstrating a robust AJAX-like experience.</p>
+                    ${innerContent}
+                </div>`;
+            moduleContent.innerHTML = contentHTML;
+            // --- RE-ATTACH LISTENERS AFTER DOM UPDATE (AJAX concept) ---
+            if (moduleId === 'employee-profile') {
+                document.getElementById('search-form').addEventListener('submit', searchEmployee);
+            }
+            if (moduleId === 'user-management') {
+                // Attach form submission listener for adding new employees
+                addEmployeeForm.removeEventListener('submit', addNewEmployee); 
+                addEmployeeForm.addEventListener('submit', addNewEmployee);
+            }
+            if (moduleId === 'performance-evaluation') {
+                // Redraw the canvas content after the element has been inserted into the DOM
+                drawPerformanceChart();
+            }            
+            moduleContent.scrollIntoView({ behavior: 'smooth' });
+        }
+        // Function to initialize the navigation menu and add event listeners
+        function initializeNavigation() {
+            modules.forEach(module => {
+                const link = document.createElement('a');
+                link.href = "#";
+                link.id = module.id;
+                link.className = `nav-link p-3 rounded-lg text-sm transition duration-150 ease-in-out hover:bg-indigo-700`;
+                link.textContent = module.name;
+                link.addEventListener('click', (e) => {
+                   e.preventDefault(); // Prevent default link behavior
+                    renderModuleContent(module.id, module.name);
+                });
+                navMenu.appendChild(link);
+            });
+            // Automatically load the first module's content on page load
+            if (modules.length > 0) {
+                renderModuleContent(modules[0].id, modules[0].name);
+            }
+        }
+        // Initialize the application
+        initializeNavigation();
+    </script>
+</body>
+</html>
